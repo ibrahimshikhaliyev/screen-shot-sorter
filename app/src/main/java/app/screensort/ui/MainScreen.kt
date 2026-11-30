@@ -46,8 +46,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.screensort.L
 import app.screensort.data.db.ProcessedEntity
 import app.screensort.detection.DetectionMethod
+import app.screensort.platform.Permissions
+import app.screensort.platform.startFirstAvailable
 import app.screensort.sorting.ExistingPlan
 import app.screensort.sorting.ExistingSortState
+import app.screensort.ui.components.AskForAlbumRow
 import app.screensort.ui.components.Thumbnail
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -58,6 +61,7 @@ fun MainScreen(vm: MainViewModel, onOpenSettings: () -> Unit, onOpenSetup: () ->
     val history by vm.history.collectAsStateWithLifecycle()
     val running by vm.serviceRunning.collectAsStateWithLifecycle()
     val existing by vm.existingSort.collectAsStateWithLifecycle()
+    val context = LocalContext.current
     val s = settings ?: return
 
     Scaffold(
@@ -87,6 +91,20 @@ fun MainScreen(vm: MainViewModel, onOpenSettings: () -> Unit, onOpenSetup: () ->
                     canEnable = perms.allFilesAccess,
                     onToggle = vm::setSorting,
                 )
+            }
+            item {
+                Card(Modifier.fillMaxWidth()) {
+                    AskForAlbumRow(
+                        on = s.askForAlbum,
+                        permitted = perms.overlay,
+                        onToggle = { on ->
+                            vm.setAskForAlbum(on)
+                            if (on && !perms.overlay) context.startFirstAvailable(Permissions.overlayIntents(context))
+                        },
+                        onGrant = { context.startFirstAvailable(Permissions.overlayIntents(context)) },
+                        modifier = Modifier.padding(16.dp),
+                    )
+                }
             }
             if (!perms.allGranted) {
                 item { MissingPermissionsCard(onOpenSetup) }

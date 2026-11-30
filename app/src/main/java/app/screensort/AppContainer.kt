@@ -10,6 +10,7 @@ import app.screensort.detection.SourceAppResolver
 import app.screensort.platform.AndroidAppDirectory
 import app.screensort.platform.AndroidUsageEventSource
 import app.screensort.platform.ScreenshotStore
+import app.screensort.prompt.AlbumCache
 import app.screensort.sorting.ExistingSortController
 import app.screensort.sorting.ScreenshotSorter
 import kotlinx.coroutines.CoroutineScope
@@ -36,6 +37,7 @@ class AppContainer(context: Context) {
     )
 
     val store = ScreenshotStore(context)
+    val albumCache = AlbumCache(store, settings)
     val sorter = ScreenshotSorter(store, resolver, settings, database.processedDao())
     val existingSort = ExistingSortController(appScope, sorter)
 }

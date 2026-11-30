@@ -19,7 +19,6 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -29,7 +28,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -54,6 +52,7 @@ import app.screensort.platform.InstalledApp
 import app.screensort.platform.Permissions
 import app.screensort.platform.startFirstAvailable
 import app.screensort.ui.components.AppPickerDialog
+import app.screensort.ui.components.AskForAlbumRow
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -186,36 +185,6 @@ fun SettingsScreen(onBack: () -> Unit, vm: SettingsViewModel = viewModel()) {
             },
             onDismiss = { renameDialog = false },
         )
-    }
-}
-
-@Composable
-private fun AskForAlbumRow(on: Boolean, permitted: Boolean, onToggle: (Boolean) -> Unit, onGrant: () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("Ask which album", style = MaterialTheme.typography.bodyLarge)
-                Hint(
-                    "After each screenshot, your albums appear over the app you're in. Pick one or create a new one. " +
-                        "If you don't pick within 10 seconds, it goes to the app's album as usual.",
-                )
-            }
-            Spacer(Modifier.width(12.dp))
-            Switch(checked = on, onCheckedChange = onToggle)
-        }
-        if (on && !permitted) {
-            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
-                Row(Modifier.padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        "Needs \"Display over other apps\" to show the albums. Until then, screenshots are sorted by app.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onErrorContainer,
-                        modifier = Modifier.weight(1f),
-                    )
-                    TextButton(onClick = onGrant) { Text("Allow") }
-                }
-            }
-        }
     }
 }
 

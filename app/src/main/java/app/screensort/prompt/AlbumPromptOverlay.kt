@@ -57,6 +57,9 @@ class AlbumPromptOverlay(private val context: Context) {
                 gravity = Gravity.TOP
                 softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING
                 dimAmount = 0.32f
+                // Fade in/out run by the system, not by this app: Samsung throttles frames for
+                // apps in the background, so an animation drawn here could stall half-visible.
+                windowAnimations = android.R.style.Animation_Toast
                 title = "ScreenSort album list"
             }
             var root: OverlayRoot? = null

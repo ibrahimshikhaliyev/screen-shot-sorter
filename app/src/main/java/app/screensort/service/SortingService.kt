@@ -62,9 +62,12 @@ class SortingService : Service() {
 
         observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
             override fun onChange(selfChange: Boolean, uris: Collection<Uri>, flags: Int) {
-                // A pure deletion can't produce a new screenshot.
+                // A pure deletion can't produce a new screenshot, but it can empty an album or remove its cover.
                 val insertOrUpdate = ContentResolver.NOTIFY_INSERT or ContentResolver.NOTIFY_UPDATE
-                if (flags and ContentResolver.NOTIFY_DELETE != 0 && flags and insertOrUpdate == 0) return
+                if (flags and ContentResolver.NOTIFY_DELETE != 0 && flags and insertOrUpdate == 0) {
+                    container.albumCache.refresh()
+                    return
+                }
                 triggers.trySend(Unit)
             }
 
@@ -77,9 +80,12 @@ class SortingService : Service() {
 
         _running.value = true
         L.i("Service started, watching ${MediaStore.Images.Media.EXTERNAL_CONTENT_URI}")
+        scope.launch { container.appDirectory.installedApps() } // warm up: the first screenshot shouldn't wait for it
+        scope.launch { container.albumCache.run() }
+        container.albumCache.refresh() // same for the album list
         scope.launch { runPasses() }
         scope.launch { container.sorter.sorted.collect { updateNotification(it) } }
-        scope.launch { AlbumPromptController(this@SortingService, container.sorter, container.store, container.settings).run() }
+        scope.launch { AlbumPromptController(this@SortingService, container.sorter, container.albumCache, container.settings).run() }
         triggers.trySend(Unit) // catch up on anything taken while we weren't running
     }
 
@@ -96,8 +102,11 @@ class SortingService : Service() {
     private suspend fun runPasses() {
         var pendingRetries = 0
         for (trigger in triggers) {
-            // Debounce: wait until MediaStore has been quiet for DEBOUNCE_MS. Capped so a burst of
-            // changes (e.g. a gallery sync) can't postpone sorting forever.
+            // Debounce: wait until MediaStore has been quiet for DEBOUNCE_MS, so a burst of changes
+            // becomes one pass. Short on purpose: Samsung touches a new screenshot several times in
+            // its first ~0.3 s (thumbnail, its own media DB, classifier), and with a 2 s window each
+            // touch restarted the wait, showing the album list ~4 s late. Capped so a long burst
+            // (e.g. a gallery sync) can't postpone sorting forever.
             var extensions = 0
             do {
                 delay(DEBOUNCE_MS)
@@ -108,6 +117,8 @@ class SortingService : Service() {
             } catch (e: Exception) {
                 L.e("Sorting pass failed", e)
                 continue
+            } finally {
+                container.albumCache.refresh() // images changed (maybe our own moves): keep the album list current
             }
 
             // A screenshot still being written (IS_PENDING = 1) isn't returned yet. Usually its
@@ -169,8 +180,8 @@ class SortingService : Service() {
     companion object {
         private const val CHANNEL_ID = "sorting"
         private const val NOTIFICATION_ID = 1
-        private const val DEBOUNCE_MS = 2_000L
-        private const val MAX_DEBOUNCE_EXTENSIONS = 5
+        private const val DEBOUNCE_MS = 300L
+        private const val MAX_DEBOUNCE_EXTENSIONS = 6 // at most ~2 s in total
         private const val PENDING_RETRY_MS = 2_000L
         private const val MAX_PENDING_RETRIES = 10
 

@@ -1,10 +1,10 @@
 package app.screensort.prompt
 
 import android.content.Context
+import android.os.SystemClock
 import app.screensort.L
 import app.screensort.data.SettingsRepository
 import app.screensort.platform.Permissions
-import app.screensort.platform.ScreenshotStore
 import app.screensort.sorting.AlbumChoice
 import app.screensort.sorting.AlbumPrompt
 import app.screensort.sorting.ScreenshotSorter
@@ -21,7 +21,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 class AlbumPromptController(
     private val context: Context,
     private val sorter: ScreenshotSorter,
-    private val store: ScreenshotStore,
+    private val albumCache: AlbumCache,
     private val settings: SettingsRepository,
 ) {
     private val overlay = AlbumPromptOverlay(context)
@@ -53,7 +53,9 @@ class AlbumPromptController(
         }
         return try {
             val s = settings.current()
-            val albums = store.albums(s.baseFolder)
+            val start = SystemClock.elapsedRealtime()
+            val albums = albumCache.get(s.baseFolder)
+            L.d("$tag: ${albums.size} album(s) ready in ${SystemClock.elapsedRealtime() - start} ms, opening the album list")
             val choice = withTimeoutOrNull(MAX_OPEN_MS) {
                 withContext(Dispatchers.Main) { overlay.ask(prompt, albums, s.baseFolder, s.folderPattern) }
             }

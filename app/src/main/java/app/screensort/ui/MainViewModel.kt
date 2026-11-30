@@ -54,6 +54,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    fun setAskForAlbum(on: Boolean) {
+        viewModelScope.launch { c.settings.setAskForAlbum(on) }
+    }
+
     fun scanExisting() = c.existingSort.scan()
     fun sortExisting(moveUnknown: Boolean) = c.existingSort.start(moveUnknown)
     fun dismissExisting() = c.existingSort.dismiss()

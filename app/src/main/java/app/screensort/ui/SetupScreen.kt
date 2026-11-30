@@ -110,6 +110,13 @@ fun SetupScreen(vm: MainViewModel, canGoBack: Boolean, onDone: () -> Unit) {
                 granted = perms.batteryUnrestricted,
             ) { context.startFirstAvailable(Permissions.batteryOptimizationIntents(context)) }
 
+            PermissionItem(
+                title = "Display over other apps (optional)",
+                why = "To show your albums after each screenshot so you can pick one or create a new one. " +
+                    "Without it, screenshots go to the app's album.",
+                granted = perms.overlay,
+            ) { context.startFirstAvailable(Permissions.overlayIntents(context)) }
+
             if (perms.allGranted) {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
                     Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {

@@ -7,9 +7,9 @@ Take a screenshot in WhatsApp → it moves to `Pictures/Screenshots/WhatsApp-scr
 **WhatsApp-screenshots** album appears in the Gallery. The album name format can be changed in
 Settings.
 
-Or turn on **Ask which album**: after each screenshot a small sheet slides down over the app
-you're in, with your albums and **+ New album**, like saving a post to a collection. Tap one,
-or ignore it and it goes to the app's album as usual.
+With **Ask which album** (on by default, needs *Display over other apps*), a small sheet slides
+down over the app you're in after each screenshot, with your albums and **+ New album**, like
+saving a post to a collection. Tap one, or ignore it and it goes to the app's album as usual.
 
 - Kotlin, Jetpack Compose (Material 3), MVVM, coroutines, Room, DataStore
 - minSdk 30 (Android 11), targetSdk 35
@@ -21,7 +21,7 @@ or ignore it and it goes to the app's album as usual.
 
 1. **Watch.** A foreground service (with a small silent notification) registers a
    `ContentObserver` on `MediaStore.Images.Media.EXTERNAL_CONTENT_URI`. A burst of changes is
-   debounced (2 s). A file counts as a screenshot if `RELATIVE_PATH` or `DISPLAY_NAME`
+   debounced (0.3 s of quiet, at most ~2 s). A file counts as a screenshot if `RELATIVE_PATH` or `DISPLAY_NAME`
    contains "screenshot" (any case). Files still being written (`IS_PENDING = 1`) are skipped
    and checked again a moment later.
 2. **Find the app**, in this order:
@@ -45,9 +45,11 @@ or ignore it and it goes to the app's album as usual.
 4. **Remember.** Every processed file is stored in a small Room table by media ID, so a moved
    file (which triggers the observer again) isn't processed twice.
 
-### Ask which album (optional)
+### Ask which album
 
-With **Settings → Ask which album** on, step 3 waits for you:
+**Ask which album** is on by default and can be switched off on the main screen or in
+Settings. It needs *Display over other apps*; without it, screenshots are sorted by app as
+above. While it's on and allowed, step 3 waits for you:
 
 - Steps 1–2 run as usual, then a sheet appears at the top of the screen, over the app you're
   in. It shows the screenshot, **New album**, the app's album marked **Suggested**, and every
@@ -116,9 +118,9 @@ sorting** switch appears once all four are.
 | Notifications | Android requires a notification for a background service | System dialog (Android 13+) or app notification settings |
 | Unrestricted battery | Keep the service from being killed | "Let app always run in background?" dialog |
 
-**Ask which album** needs one more, *Display over other apps*. Turning the setting on opens
-that page; until it's granted, Settings shows an **Allow** button and screenshots are sorted
-by app.
+**Ask which album** needs one more, *Display over other apps*. It's listed as optional on the
+setup screen; until it's granted, the main screen and Settings show an **Allow** button and
+screenshots are sorted by app.
 
 The same can be done over adb, which is handy for testing:
 
@@ -137,14 +139,14 @@ lock the app in Recents (pull its card down). See https://dontkillmyapp.com for 
 
 ## Use
 
-- **Main screen:** the on/off switch, the 50 most recently sorted screenshots (tap one to
-  open it), and **Sort existing screenshots**.
+- **Main screen:** the on/off switch, the **Ask which album** switch, the 50 most recently
+  sorted screenshots (tap one to open it), and **Sort existing screenshots**.
 - **Sort existing screenshots** looks at screenshots that aren't in an app folder yet. It uses
   the file name only, because usage history isn't reliable for old files. It shows a summary
   first: how many have an app in the name, how many would go to *Other*, and how many are
   excluded. Then choose **Sort all** or **Known only**.
 - **Settings**
-  - **Ask which album:** pick or create the album after each screenshot (see above).
+  - **Ask which album:** the same switch as on the main screen (see above).
   - **Base folder:** default `Pictures/Screenshots`. It must start with `Pictures/` or
     `DCIM/`, because Android only allows images there.
   - **Album name:** default `[app]-screenshots`, where `[app]` is replaced by the app name.
@@ -204,7 +206,7 @@ app/src/main/java/app/screensort/
 ├── data/               DataStore settings, Room table of processed screenshots
 ├── sorting/            ScreenshotSorter (the engine), "Sort existing" controller
 ├── service/            Foreground service + ContentObserver, boot receiver
-├── prompt/             "Ask which album": overlay window, album sheet (Compose), controller
+├── prompt/             "Ask which album": overlay window, album sheet (Compose), controller, album cache
 ├── ui/                 Compose screens (setup, main, settings) and view models
 └── AppContainer.kt     Hand-written dependency container (no Hilt needed at this size)
 ```

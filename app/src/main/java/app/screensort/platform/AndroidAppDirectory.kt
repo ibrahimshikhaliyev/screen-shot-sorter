@@ -19,13 +19,20 @@ data class InstalledApp(val packageName: String, val label: String)
 class AndroidAppDirectory(context: Context) : AppDirectory {
     private val pm = context.packageManager
 
-    @Volatile private var cachedApps: List<InstalledApp> = emptyList()
-    @Volatile private var cachedAt = 0L
+    private var cachedApps: List<InstalledApp>? = null
+    private var cachedAt = 0L
+    private var packagesSequence = 0
 
-    /** Apps with a launcher icon, sorted by label. Cached for a minute. */
+    /**
+     * Apps with a launcher icon, sorted by label. Loading every label takes seconds on a phone with
+     * many apps, which delayed the album list after each screenshot, so the list is kept until
+     * an app is installed, updated or removed (or for [CACHE_MS] at most, e.g. after a language change).
+     */
+    @Synchronized
     fun installedApps(): List<InstalledApp> {
         val now = SystemClock.elapsedRealtime()
-        if (cachedApps.isNotEmpty() && now - cachedAt < CACHE_MS) return cachedApps
+        val changes = pm.getChangedPackages(packagesSequence)
+        cachedApps?.let { if (changes == null && now - cachedAt < CACHE_MS) return it }
         val launcherIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         @Suppress("DEPRECATION") // int-flag overload is the only one on API 30-32
         val apps = pm.queryIntentActivities(launcherIntent, 0)
@@ -35,6 +42,7 @@ class AndroidAppDirectory(context: Context) : AppDirectory {
             .sortedBy { it.label.lowercase() }
         cachedApps = apps
         cachedAt = now
+        if (changes != null) packagesSequence = changes.sequenceNumber
         return apps
     }
 
@@ -64,6 +72,6 @@ class AndroidAppDirectory(context: Context) : AppDirectory {
     }
 
     private companion object {
-        const val CACHE_MS = 60_000L
+        const val CACHE_MS = 60 * 60 * 1000L
     }
 }

@@ -1,13 +1,9 @@
 package app.screensort.prompt
 
 import android.net.Uri
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -69,6 +65,7 @@ import app.screensort.sorting.AlbumChoice
 import app.screensort.sorting.AlbumPrompt
 import app.screensort.ui.components.Thumbnail
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** State shared with the overlay window: while [creating], the window takes focus so the keyboard can attach. */
 @Stable
@@ -107,10 +104,12 @@ fun AlbumSheet(
     val options = remember(albums) { albumOptions(albums, prompt.suggested, folderPattern) }
 
     LaunchedEffect(counting) {
-        if (counting) {
-            countdown.animateTo(0f, tween(ASK_TIMEOUT_MS, easing = LinearEasing))
-            onChoice(AlbumChoice.Suggested)
-        }
+        if (!counting) return@LaunchedEffect
+        // The bar is only a picture of the timer. The timeout itself is a plain delay, because
+        // Samsung throttles frames for apps in the background, which would stretch the animation.
+        launch { countdown.animateTo(0f, tween(ASK_TIMEOUT_MS, easing = LinearEasing)) }
+        delay(ASK_TIMEOUT_MS.toLong())
+        onChoice(AlbumChoice.Suggested)
     }
     LaunchedEffect(state.creating) { onCreatingChange(state.creating) }
     LaunchedEffect(saved) {
@@ -124,43 +123,43 @@ fun AlbumSheet(
         saved = folder to choice
     }
 
-    val entrance = remember { MutableTransitionState(false).apply { targetState = true } }
-    AnimatedVisibility(visibleState = entrance, enter = slideInVertically { -it } + fadeIn()) {
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(8.dp)
-                // Any touch on the sheet means the user is choosing: stop the countdown.
-                .pointerInput(Unit) {
-                    awaitEachGesture {
-                        awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                        counting = false
-                    }
-                },
-            shape = RoundedCornerShape(28.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            shadowElevation = 8.dp,
-        ) {
-            val done = saved
-            when {
-                done != null -> SavedContent(done.first)
-                state.creating -> NewAlbumContent(
-                    albums = albums,
-                    baseFolder = baseFolder,
-                    suggestedFolder = prompt.suggested.folderName,
-                    onBack = { state.creating = false },
-                    onSave = pick,
-                )
-                else -> PickContent(
-                    prompt = prompt,
-                    options = options,
-                    countdown = { countdown.value },
-                    counting = counting,
-                    onNew = { state.creating = true },
-                    onPick = { pick(it.folder, if (it.suggested) AlbumChoice.Suggested else AlbumChoice.Album(it.folder)) },
-                    onClose = { onChoice(AlbumChoice.Suggested) },
-                )
-            }
+    // No Compose enter animation: the first frame must already show the whole sheet. Samsung stops
+    // drawing frames for apps in the background, which froze a slide-in on its first, invisible
+    // frame. The window fades in instead (AlbumPromptOverlay), which the system animates.
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(8.dp)
+            // Any touch on the sheet means the user is choosing: stop the countdown.
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    counting = false
+                }
+            },
+        shape = RoundedCornerShape(28.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shadowElevation = 8.dp,
+    ) {
+        val done = saved
+        when {
+            done != null -> SavedContent(done.first)
+            state.creating -> NewAlbumContent(
+                albums = albums,
+                baseFolder = baseFolder,
+                suggestedFolder = prompt.suggested.folderName,
+                onBack = { state.creating = false },
+                onSave = pick,
+            )
+            else -> PickContent(
+                prompt = prompt,
+                options = options,
+                countdown = { countdown.value },
+                counting = counting,
+                onNew = { state.creating = true },
+                onPick = { pick(it.folder, if (it.suggested) AlbumChoice.Suggested else AlbumChoice.Album(it.folder)) },
+                onClose = { onChoice(AlbumChoice.Suggested) },
+            )
         }
     }
 }

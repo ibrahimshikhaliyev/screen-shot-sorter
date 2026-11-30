@@ -33,8 +33,11 @@ data class Settings(
     val folderPattern: String = FolderNames.DEFAULT_PATTERN,
     val renames: Map<String, String> = emptyMap(),
     val excluded: Set<String> = emptySet(),
-    /** Show the album picker over the current app after each new screenshot. */
-    val askForAlbum: Boolean = false,
+    /**
+     * Show the album picker over the current app after each new screenshot. On by default; without
+     * "Display over other apps" screenshots are sorted by app as before.
+     */
+    val askForAlbum: Boolean = true,
 ) {
     val rules: SortRules get() = SortRules(baseFolder, folderPattern, renames, excluded)
 }
@@ -63,7 +66,7 @@ class SettingsRepository(private val context: Context) {
                 folderPattern = p[Keys.FOLDER_PATTERN] ?: FolderNames.DEFAULT_PATTERN,
                 renames = RenameCodec.decode(p[Keys.RENAMES].orEmpty()),
                 excluded = p[Keys.EXCLUDED].orEmpty().toSortedSet(String.CASE_INSENSITIVE_ORDER),
-                askForAlbum = p[Keys.ASK_FOR_ALBUM] ?: false,
+                askForAlbum = p[Keys.ASK_FOR_ALBUM] ?: true,
             )
         }
 
