@@ -1,0 +1,121 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!--
+        All files access ("Settings > Apps > Special app access > All files access").
+        Screenshots are created by System UI / Samsung Capture, not by us. Under scoped storage an
+        app may only change its own MediaStore entries, so moving someone else's screenshot
+        (MediaStore update of RELATIVE_PATH, or the copy + delete fallback) needs this. It also
+        lets us read all images without READ_MEDIA_IMAGES. Google Play only allows it for file
+        managers and the like; ScreenSort is sideloaded, so that doesn't matter.
+    -->
+    <uses-permission
+        android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
+        tools:ignore="ScopedStorage" />
+
+    <!--
+        Usage access ("Settings > Apps > Special app access > Usage access").
+        Lets us read UsageEvents (ACTIVITY_RESUMED) to see which app was in front when a screenshot
+        was taken, for phones that don't put the app name in the file name (Pixel, Motorola,
+        stock Android). Only package names and timestamps are read, and only on the device.
+        It's granted by the user in Settings, never at runtime, hence "ProtectedPermissions".
+    -->
+    <uses-permission
+        android:name="android.permission.PACKAGE_USAGE_STATS"
+        tools:ignore="ProtectedPermissions" />
+
+    <!--
+        Notifications (runtime permission on Android 13+).
+        Android requires a visible notification for a foreground service. Without this permission
+        the service still runs, but the notification is hidden (it only appears in the
+        task manager).
+    -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <!--
+        Display over other apps ("Settings > Apps > Special app access > Display over other apps").
+        Only used when "Ask which album" is on: after a screenshot, the album list is drawn over the
+        app you took it in, so you can pick or create an album without leaving it. Granted by the
+        user in Settings, never at runtime. Without it, screenshots are sorted by app as usual.
+    -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+
+    <!--
+        Foreground service (normal permissions, granted at install).
+        FOREGROUND_SERVICE: any foreground service. FOREGROUND_SERVICE_SPECIAL_USE: required on
+        Android 14+ for the "specialUse" type; see SortingService for why that type.
+    -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+
+    <!--
+        Start at boot (normal permission). BootReceiver restarts the service after a reboot if
+        sorting was on.
+    -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+    <!--
+        Battery optimization exemption (normal permission).
+        Lets the setup screen show the system "Let app always run in background?" dialog
+        directly. Without the exemption, Doze and OEM battery managers (Samsung, Xiaomi) kill the
+        service. Play restricts this to certain app types; not relevant when sideloading.
+    -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+
+    <!--
+        Package visibility (Android 11+): without this, PackageManager hides other apps, so we
+        couldn't turn "com.whatsapp" into "WhatsApp" or recognise launchers. Declaring these two
+        intents shows every app with a launcher icon and every home app, which is all we need.
+        It avoids the broader QUERY_ALL_PACKAGES permission.
+    -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.HOME" />
+        </intent>
+    </queries>
+
+    <application
+        android:name=".ScreenSortApp"
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:icon="@mipmap/ic_launcher"
+        android:label="ScreenSort"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.ScreenSort">
+
+        <activity
+            android:name=".ui.MainActivity"
+            android:exported="true"
+            android:launchMode="singleTop">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <service
+            android:name=".service.SortingService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Watches MediaStore for new screenshots and moves each one into an album named after the app it was taken in." />
+        </service>
+
+        <!-- Exported so the system can deliver BOOT_COMPLETED; both actions are protected broadcasts other apps can't send. -->
+        <receiver
+            android:name=".service.BootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>

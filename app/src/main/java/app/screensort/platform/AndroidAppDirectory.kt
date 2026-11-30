@@ -1,0 +1,69 @@
+package app.screensort.platform
+
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.SystemClock
+import app.screensort.detection.AppDirectory
+import app.screensort.detection.SourceAppResolver
+
+data class InstalledApp(val packageName: String, val label: String)
+
+/**
+ * [AppDirectory] backed by PackageManager.
+ *
+ * Package visibility (Android 11+): we can only see apps that match the `<queries>` intents in
+ * the manifest, i.e. apps with a launcher icon, plus launchers themselves. That covers every app
+ * you can take a screenshot in. It avoids QUERY_ALL_PACKAGES.
+ */
+class AndroidAppDirectory(context: Context) : AppDirectory {
+    private val pm = context.packageManager
+
+    @Volatile private var cachedApps: List<InstalledApp> = emptyList()
+    @Volatile private var cachedAt = 0L
+
+    /** Apps with a launcher icon, sorted by label. Cached for a minute. */
+    fun installedApps(): List<InstalledApp> {
+        val now = SystemClock.elapsedRealtime()
+        if (cachedApps.isNotEmpty() && now - cachedAt < CACHE_MS) return cachedApps
+        val launcherIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        @Suppress("DEPRECATION") // int-flag overload is the only one on API 30-32
+        val apps = pm.queryIntentActivities(launcherIntent, 0)
+            .map { it.activityInfo.packageName }
+            .distinct()
+            .mapNotNull { pkg -> labelFor(pkg)?.let { InstalledApp(pkg, it) } }
+            .sortedBy { it.label.lowercase() }
+        cachedApps = apps
+        cachedAt = now
+        return apps
+    }
+
+    override fun labelFor(packageName: String): String? = try {
+        @Suppress("DEPRECATION")
+        val info = pm.getApplicationInfo(packageName, 0)
+        pm.getApplicationLabel(info).toString().trim().ifEmpty { null }
+    } catch (_: PackageManager.NameNotFoundException) {
+        null
+    }
+
+    override fun packageForLabel(label: String): String? =
+        installedApps().firstOrNull { it.label.equals(label.trim(), ignoreCase = true) }?.packageName
+
+    override fun packageForMd5(md5: String): String? =
+        installedApps().firstOrNull { SourceAppResolver.md5(it.packageName) == md5 }?.packageName
+
+    override fun launcherPackages(): Set<String> {
+        val homeIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        @Suppress("DEPRECATION")
+        return pm.queryIntentActivities(homeIntent, 0)
+            // Settings declares a "FallbackHome" with priority -1000 that only runs during boot.
+            // Without this filter, every screenshot of the Settings app would count as "home screen".
+            .filter { it.priority >= 0 }
+            .map { it.activityInfo.packageName }
+            .toSet()
+    }
+
+    private companion object {
+        const val CACHE_MS = 60_000L
+    }
+}
